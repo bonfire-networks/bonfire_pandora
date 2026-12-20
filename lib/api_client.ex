@@ -1306,7 +1306,7 @@ defmodule PanDoRa.API.Client do
       {:error, :no_credentials} ->
         if !opts[:looping] do
           with {:ok, %{__context__: context}} <- sign_up(opts) do
-            sign_in(Enum.into(context, looping: true))
+            sign_in(Keyword.put(Enum.to_list(context), :looping, true))
           else
             e ->
               error(e, l("Could not sign up on Pandora"))
