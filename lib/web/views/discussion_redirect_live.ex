@@ -10,7 +10,7 @@ defmodule Bonfire.PanDoRa.Web.DiscussionRedirectLive do
 
   on_mount {LivePlugs, [Bonfire.UI.Me.LivePlugs.LoadCurrentUser]}
 
-  def mount(params, _session, socket) do
+  def mount(params, session, socket) do
     {:ok,
      socket
      |> assign(
@@ -23,6 +23,8 @@ defmodule Bonfire.PanDoRa.Web.DiscussionRedirectLive do
        activity: nil,
        post: nil,
        object: nil,
+       object_boundary: nil,
+       invitation: nil,
        object_id: nil,
        post_id: nil,
        reply_id: nil,
@@ -40,7 +42,8 @@ defmodule Bonfire.PanDoRa.Web.DiscussionRedirectLive do
              assigns(socket)[:__context__]
            ) || :nested,
        search_placeholder: nil,
-       loading: false
+       loading: false,
+       opened_links: session["opened_links"]
      )}
   end
 
@@ -65,11 +68,14 @@ defmodule Bonfire.PanDoRa.Web.DiscussionRedirectLive do
         level = e(params, "level", nil)
         base = "/discussion/#{id}"
 
+        # an invite link's id stays in the address, as it is what lets them read the page
+        query = params |> Map.take(["link"]) |> Map.put("skip_pandora", "1") |> URI.encode_query()
+
         path =
           cond do
-            reply_id && level -> "#{base}/reply/#{level}/#{reply_id}?skip_pandora=1"
-            reply_id -> "#{base}/reply/#{reply_id}?skip_pandora=1"
-            true -> "#{base}?skip_pandora=1"
+            reply_id && level -> "#{base}/reply/#{level}/#{reply_id}?#{query}"
+            reply_id -> "#{base}/reply/#{reply_id}?#{query}"
+            true -> "#{base}?#{query}"
           end
 
         {:noreply,
@@ -103,7 +109,7 @@ defmodule Bonfire.PanDoRa.Web.DiscussionRedirectLive do
 
     case Bonfire.Social.Objects.LiveHandler.load_object_assigns(socket) do
       %Phoenix.LiveView.Socket{} = socket ->
-        {:noreply, socket}
+        {:noreply, Bonfire.Social.Objects.LiveHandler.maybe_assign_invitation(socket, params)}
 
       {:error, e} ->
         {:noreply, assign_error(socket, e)}
